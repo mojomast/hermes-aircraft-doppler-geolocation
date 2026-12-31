@@ -195,14 +195,3 @@ def tool_specs() -> list[dict]:
             "handler": locate_tool,
         },
     ]
-
-
-def register_tools(ctx) -> None:
-    for spec in tool_specs():
-        ctx.register_tool(
-            name=spec["name"],
-            toolset="aircraft-doppler-geolocation",
-            schema=spec["schema"],
-            handler=spec["handler"],
-            description=spec["description"],
-        )

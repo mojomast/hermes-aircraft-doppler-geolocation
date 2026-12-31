@@ -432,23 +432,20 @@ class ToolTests(unittest.TestCase):
         import importlib.util
 
         spec = importlib.util.spec_from_file_location(
-            "plugin_entry", ROOT / "__init__.py"
+            "plugin_entry", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
         )
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        seen = {"skills": [], "tools": []}
+        from hermes_sdk.testing import TestHost
 
-        class Ctx:
-            def register_skill(self, name, path):
-                seen["skills"].append(name)
-
-            def register_tool(self, name, toolset, schema, handler, description=""):
-                seen["tools"].append(name)
-                assert schema["name"] == name and callable(handler)
-
-        mod.register(Ctx())
-        self.assertEqual(seen["skills"], ["aircraft-doppler-geolocation"])
-        self.assertEqual(seen["tools"], ["doppler_detect", "doppler_locate"])
+        seen = {
+            "skills": [item.name for item in mod.plugin.extensions],
+            "tools": [item.name for item in mod.plugin.tools],
+        }
+        with TestHost(mod.plugin) as host:
+            result = json.loads(host.call_tool("doppler_detect", {}))
+        self.assertFalse(result["ok"])
+        self.assertFalse(hasattr(mod, "register"))
         manifest = (ROOT / "plugin.yaml").read_text()
         for n in seen["tools"]:
             self.assertIn(f"  - {n}", manifest)

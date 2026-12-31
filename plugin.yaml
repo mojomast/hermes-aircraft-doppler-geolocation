@@ -1,5 +1,6 @@
 name: aircraft-doppler-geolocation
-version: "0.3.1"
+version: "0.4.0"
+requires_hermes: ">=1.1.0"
 description: >-
   Detect aircraft flyovers in a recording (Doppler tones, plus experimental
   ground-reflection broadband events) and estimate where it was made by

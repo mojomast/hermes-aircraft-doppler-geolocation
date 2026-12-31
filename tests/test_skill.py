@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import sys
 import tempfile
@@ -38,7 +39,7 @@ class SkillFileTests(unittest.TestCase):
         if "_raw" not in fm:
             self.assertEqual(fm["name"], "aircraft-doppler-geolocation")
             self.assertIn("Use when", fm["description"])
-            self.assertEqual(str(fm["version"]), "0.3.1")
+            self.assertEqual(str(fm["version"]), "0.4.0")
         for h in [
             "## When to Use",
             "## Prerequisites",
@@ -53,8 +54,8 @@ class SkillFileTests(unittest.TestCase):
     def test_versions_agree(self):
         manifest = (ROOT / "plugin.yaml").read_text()
         pyproject = (ROOT / "pyproject.toml").read_text()
-        self.assertIn('version: "0.3.1"', manifest)
-        self.assertIn('version = "0.3.1"', pyproject)
+        self.assertIn('version: "0.4.0"', manifest)
+        self.assertIn('version = "0.4.0"', pyproject)
 
 
 class PhysicsTests(unittest.TestCase):
@@ -161,20 +162,18 @@ class EndToEndTests(unittest.TestCase):
 class PluginTests(unittest.TestCase):
     def test_register_discovers_the_skill(self):
         spec = importlib.util.spec_from_file_location(
-            "plugin_entry", ROOT / "__init__.py"
+            "plugin_entry", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
         )
         module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        self.addCleanup(sys.modules.pop, spec.name, None)
         spec.loader.exec_module(module)
-        seen = []
+        from hermes_sdk.testing import TestHost
 
-        class Ctx:
-            def register_skill(self, name, path):
-                seen.append((name, Path(path)))
-
-            def register_tool(self, **kw):
-                pass
-
-        module.register(Ctx())
+        with TestHost(module.plugin) as host:
+            result = json.loads(host.call_tool("doppler_locate", {}))
+        self.assertFalse(result["ok"])
+        seen = [(item.name, ROOT / item.path) for item in module.plugin.extensions]
         self.assertEqual([n for n, _ in seen], ["aircraft-doppler-geolocation"])
         self.assertTrue(seen[0][1].is_file())
 
